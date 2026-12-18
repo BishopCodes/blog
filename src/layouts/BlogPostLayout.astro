@@ -2,6 +2,7 @@
 import Giscus from "@/components/giscus.astro";
 import { type Post } from "@/types/collections";
 import BaseLayout from "./Layout.astro";
+import { markdownPath } from "@/lib/markdown";
 
 type PostData = Post["data"];
 
@@ -26,6 +27,7 @@ const { title, frontmatter } = Astro.props;
   title={title}
   frontmatter={frontmatter}
   ogType="article"
+  markdownPath={markdownPath(frontmatter.id)}
 >
   <a
     href="/"
@@ -39,7 +41,11 @@ const { title, frontmatter } = Astro.props;
   <p class="mt-6 text-sm text-neutral-400">
     <span class="text-blue-400">$</span>
     <span class="ml-2 text-green-400">bat</span>
-    <span class="ml-2 text-neutral-300">./posts/{frontmatter.id}.md</span>
+    <a
+      href={markdownPath(frontmatter.id)}
+      class="ml-2 text-neutral-300 transition-colors hover:text-cyan-300"
+      >./posts/{frontmatter.id}.md</a
+    >
   </p>
 
   <div class="mt-6">

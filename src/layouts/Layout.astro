@@ -8,9 +8,10 @@ interface Props {
   title: string;
   frontmatter?: Post["data"];
   ogType?: "website" | "article"
+  markdownPath?: string;
 }
 
-const { title, frontmatter, ogType } = Astro.props;
+const { title, frontmatter, ogType, markdownPath } = Astro.props;
 ---
 
 <!doctype html>
@@ -26,6 +27,10 @@ const { title, frontmatter, ogType } = Astro.props;
       type={ogType || "website"}
     />
     <title>{title}</title>
+    {markdownPath && (
+      <link rel="alternate" type="text/markdown" href={markdownPath} />
+    )}
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
   </head>
 
   <body

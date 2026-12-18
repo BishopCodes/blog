@@ -100,7 +100,7 @@ const postIndex = JSON.stringify(
         </h2>
         <ul class="space-y-4">
           {month.posts.map((post) => (
-            <li>
+            <li data-post>
               <a
                 href={`/posts/${post.id}/`}
                 class="group block rounded-xl border border-neutral-800 bg-neutral-900/40 p-5 backdrop-blur-[2px] transition-colors hover:border-blue-400/40 hover:bg-neutral-900/70"
@@ -134,74 +134,104 @@ const postIndex = JSON.stringify(
     ))}
   </div>
 
-  <div data-load-more aria-hidden="true" class="mt-12 h-px"></div>
+  <div
+    data-load-more
+    role="status"
+    aria-live="polite"
+    hidden
+    class="mt-12 flex items-center justify-center gap-3 text-sm text-neutral-500"
+  >
+    <span
+      data-loading-indicator
+      class="invisible flex items-center gap-3"
+    >
+      <span
+        aria-hidden="true"
+        class="size-4 animate-spin rounded-full border-2 border-neutral-700 border-t-blue-400 motion-reduce:animate-none"
+      ></span>
+      <span>
+        <span class="text-green-400">~</span><span class="ml-1 text-blue-400"
+          >$</span
+        ><span class="ml-1">loading more posts</span><span class="cursor">_</span>
+      </span>
+    </span>
+  </div>
 
   <script type="application/json" data-post-index set:html={postIndex} />
 
   <script>
+    const PAGE_SIZE = 10;
+    const LOAD_DELAY_MS = 400;
+
     const initArchive = () => {
       const sections = [...document.querySelectorAll<HTMLElement>("[data-month]")];
+      const posts = [...document.querySelectorAll<HTMLElement>("[data-post]")];
       const sentinel = document.querySelector<HTMLElement>("[data-load-more]");
+      const indicator = sentinel?.querySelector<HTMLElement>(
+        "[data-loading-indicator]",
+      );
 
-      if (!sentinel || sections.length < 2) return;
+      if (!sentinel || !indicator) return;
 
-      const fitsOneScreen =
-        document.documentElement.scrollHeight <= window.innerHeight;
-
-      if (fitsOneScreen) {
+      if (posts.length <= PAGE_SIZE) {
         sentinel.remove();
         return;
       }
 
-      sections.slice(1).forEach((section) => section.setAttribute("hidden", ""));
+      let shown = 0;
+      let loading = false;
 
-      let hasScrolled = false;
-
-      window.addEventListener(
-        "scroll",
-        () => {
-          hasScrolled = true;
-        },
-        { once: true, passive: true },
-      );
-
-      const revealNext = () => {
-        const next = sections.find((section) => section.hasAttribute("hidden"));
-
-        if (!next) {
-          sentinel.remove();
-          return;
-        }
-
-        next.removeAttribute("hidden");
-
-        if (!sections.some((section) => section.hasAttribute("hidden"))) {
-          sentinel.remove();
-        }
+      // Everything is server-rendered (so no-JS visitors see every post); here
+      // we hide all but the current page and drop month headings left empty.
+      const render = () => {
+        posts.forEach((post, i) => post.toggleAttribute("hidden", i >= shown));
+        sections.forEach((section) =>
+          section.toggleAttribute(
+            "hidden",
+            !section.querySelector("[data-post]:not([hidden])"),
+          ),
+        );
       };
 
-      const sentinelInView = () =>
-        sentinel.getBoundingClientRect().top < window.innerHeight;
+      const showNextPage = () => {
+        shown = Math.min(shown + PAGE_SIZE, posts.length);
+        render();
+      };
 
-      let extraAllowed = true;
+      showNextPage();
+      sentinel.removeAttribute("hidden");
+
+      const sentinelInView = () =>
+        sentinel.getBoundingClientRect().top < window.innerHeight + 200;
+
+      const loadMore = () => {
+        if (loading) return;
+
+        loading = true;
+        indicator.classList.remove("invisible");
+
+        window.setTimeout(() => {
+          showNextPage();
+          indicator.classList.add("invisible");
+          loading = false;
+
+          if (shown >= posts.length) {
+            observer.disconnect();
+            sentinel.remove();
+            return;
+          }
+
+          // The observer only fires on changes, so keep going while the
+          // sentinel is still on screen (e.g. tall viewports).
+          if (sentinelInView()) loadMore();
+        }, LOAD_DELAY_MS);
+      };
 
       const observer = new IntersectionObserver(
         (entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
-          if (!hasScrolled) return;
-
-          revealNext();
-
-          if (!sentinel.isConnected || !sentinelInView() || !extraAllowed) return;
-
-          extraAllowed = false;
-
-          window.setTimeout(() => {
-            revealNext();
-            extraAllowed = true;
-          }, 150);
+          if (entries.some((entry) => entry.isIntersecting)) loadMore();
         },
-        { rootMargin: "150px 0px" },
+        { rootMargin: "0px 0px 200px 0px" },
       );
 
       observer.observe(sentinel);
